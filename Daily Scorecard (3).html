@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Daily Scorecard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS for multi-sheet Excel (.xlsx) export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            linen: '#FAF7F2',
+            sand: '#E6DFD3',
+            sage: {
+              DEFAULT: '#6B8E78',
+              dark: '#557561',
+              soft: '#EEF3F0',
+            },
+            terracotta: {
+              DEFAULT: '#C97A63',
+              dark: '#B2634D',
+              soft: '#FAF0EC',
+            },
+            amberwarm: {
+              DEFAULT: '#D4A359',
+              dark: '#BA8B40',
+              soft: '#FBF5EA',
+            },
+            charcoal: {
+              DEFAULT: '#2F2D2A',
+              muted: '#6E6960',
+              light: '#9A9389',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FAF7F2;
+      color: #2F2D2A;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    input[type="range"].journal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      background: #E6DFD3;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].journal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #6B8E78;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(47, 45, 42, 0.18);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"].journal-slider::-webkit-slider-thumb:active {
+      transform: scale(1.14);
+      background: #557561;
+    }
+
+    input[type="range"].feeling-slider::-webkit-slider-thumb {
+      background: #D4A359;
+    }
+    input[type="range"].feeling-slider::-webkit-slider-thumb:active {
+      background: #BA8B40;
+    }
+
+    @keyframes gentleFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-gentle-fade {
+      animation: gentleFade 0.2s ease-out forwards;
+    }
+
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-14">
+
+  <div class="max-w-2xl mx-auto px-4 pt-5 space-y-4">
+
+    <!-- App Header -->
+    <header class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-sage text-white flex items-center justify-center shadow-sm flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-xl font-bold tracking-tight text-charcoal leading-tight truncate">Daily Scorecard</h1>
+          <p id="header-subtitle" class="text-xs font-medium text-charcoal-muted truncate">Honest reflection &amp; continuity tracking</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-white border border-sand shadow-sm flex-shrink-0">
+        <span class="text-sm leading-none">🌿</span>
+        <span id="streak-pill" class="text-xs font-bold text-sage-dark">0d streak</span>
+      </div>
+    </header>
+
+    <!-- Top Navigation Tabs -->
+    <nav aria-label="Primary sections" class="flex gap-1.5 p-1 bg-white border border-sand rounded-2xl shadow-sm overflow-x-auto no-scrollbar">
+      <button type="button" data-tab="today" class="top-tab-btn flex-1 min-w-[78px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-sage text-white shadow-sm">
+        Today
+      </button>
+      <button type="button" data-tab="analytics" class="top-tab-btn flex-1 min-w-[116px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all text-charcoal-muted hover:text-charcoal">
+        Analytics &amp; Trends
+      </button>
+      <button type="button" data-tab="activities" class="top-tab-btn flex-1 min-w-[84px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all text-charcoal-muted hover:text-charcoal">
+        Activities
+      </button>
+      <button type="button" data-tab="history" class="top-tab-btn flex-1 min-w-[78px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all text-charcoal-muted hover:text-charcoal">
+        History
+      </button>
+    </nav>
+
+    <!-- ==================== 1. TODAY (SCORECARD) ==================== -->
+    <main id="view-today" class="space-y-4 animate-gentle-fade">
+
+      <!-- Date Switcher -->
+      <div class="flex items-center justify-between gap-2 bg-white border border-sand rounded-2xl px-3.5 py-2.5 shadow-sm">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <button type="button" id="date-prev-btn" aria-label="Previous day" class="p-1.5 rounded-xl hover:bg-linen text-charcoal-muted hover:text-charcoal transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+          </button>
+          <span id="active-date-label" class="text-sm font-semibold text-charcoal truncate">Today</span>
+          <button type="button" id="date-next-btn" aria-label="Next day" class="p-1.5 rounded-xl hover:bg-linen text-charcoal-muted hover:text-charcoal transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          <button type="button" id="date-today-btn" class="px-2.5 py-1 rounded-xl bg-linen hover:bg-sand/70 text-[11px] font-bold text-charcoal transition-colors">
+            Today
+          </button>
+          <input
+            type="date"
+            id="active-date-input"
+            aria-label="Choose date"
+            class="bg-linen border border-sand text-charcoal text-xs font-semibold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-sage/40 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <!-- Summary Header: Activity Score Ring & Personal Feeling -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Activity Score Circular Progress Ring -->
+        <div class="bg-white border border-sand rounded-3xl p-4 shadow-sm flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-sage-dark mb-1">Activity Score</p>
+            <div class="flex items-baseline gap-1.5">
+              <span id="summary-activity-pct" class="text-2xl font-extrabold text-charcoal tracking-tight">—</span>
+              <span id="summary-activity-avg" class="text-xs font-semibold text-charcoal-muted">avg —/10</span>
+            </div>
+            <p id="summary-activity-sub" class="text-[11px] font-medium text-charcoal-muted mt-1">0 active • 0 skipped</p>
+          </div>
+          <div class="relative w-14 h-14 flex-shrink-0 flex items-center justify-center">
+            <svg class="w-14 h-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+              <circle cx="28" cy="28" r="22" fill="none" stroke="#E6DFD3" stroke-width="5.5" />
+              <circle
+                id="summary-activity-ring"
+                cx="28"
+                cy="28"
+                r="22"
+                fill="none"
+                stroke="#6B8E78"
+                stroke-width="5.5"
+                stroke-linecap="round"
+                stroke-dasharray="138.23"
+                stroke-dashoffset="138.23"
+                class="transition-all duration-300"
+              />
+            </svg>
+            <span id="summary-ring-label" class="absolute text-[10px] font-extrabold text-sage-dark">0%</span>
+          </div>
+        </div>
+
+        <!-- Personal Feeling Score -->
+        <div class="bg-white border border-sand rounded-3xl p-4 shadow-sm flex flex-col justify-between">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amberwarm-dark mb-1">Personal Feeling</p>
+            <div class="flex items-baseline gap-1">
+              <span id="summary-feeling-score" class="text-3xl font-extrabold text-amberwarm-dark tracking-tight">7</span>
+              <span class="text-xs font-semibold text-charcoal-light">/ 10</span>
+            </div>
+          </div>
+          <div class="mt-2.5">
+            <div class="w-full h-2 bg-linen rounded-full overflow-hidden">
+              <div id="summary-feeling-bar" class="h-full bg-amberwarm rounded-full transition-all duration-300" style="width: 70%"></div>
+            </div>
+            <p id="summary-feeling-mood" class="text-[11px] font-medium text-charcoal-muted mt-1.5">No mood tag yet</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Activities List -->
+      <div class="flex items-center justify-between pt-0.5">
+        <h2 class="text-sm font-bold text-charcoal">Today's Activities</h2>
+        <span class="text-[11px] font-medium text-charcoal-muted">Skipped / N/A excluded from average</span>
+      </div>
+      <div id="today-activities-list" class="space-y-3"></div>
+
+      <!-- Personal Feeling Check-In Card -->
+      <section class="bg-amberwarm-soft/75 border border-amberwarm/40 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-amberwarm-dark">Personal Feeling Check-In</p>
+            <h2 class="text-base font-bold text-charcoal mt-0.5">How Did Today Feel?</h2>
+            <p class="text-xs text-charcoal-muted mt-0.5">Tracks energy, mood, and burnout independently of activity scores.</p>
+          </div>
+          <span id="feeling-card-badge" class="px-3 py-1 rounded-xl bg-white border border-amberwarm/40 text-amberwarm-dark text-sm font-extrabold flex-shrink-0">
+            7/10
+          </span>
+        </div>
+
+        <div class="space-y-2">
+          <input
+            type="range"
+            min="1"
+            max="10"
+            step="1"
+            value="7"
+            id="feeling-slider"
+            aria-label="Personal feeling score from 1 to 10"
+            class="journal-slider feeling-slider"
+          />
+          <div id="feeling-number-buttons" class="grid grid-cols-10 gap-1"></div>
+        </div>
+
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted mb-2">
+            Mood Tag <span class="font-normal normal-case text-charcoal-light">(optional)</span>
+          </p>
+          <div id="mood-tags-container" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div>
+          <label for="reflection-note-input" class="block text-[11px] font-bold uppercase tracking-wider text-charcoal-muted mb-1.5">
+            Daily Reflection Note <span class="font-normal normal-case text-charcoal-light">(optional)</span>
+          </label>
+          <textarea
+            id="reflection-note-input"
+            rows="2"
+            placeholder="What felt steady today? What drained your energy?"
+            class="w-full bg-white border border-sand rounded-xl px-3.5 py-2.5 text-sm text-charcoal placeholder-charcoal-light focus:outline-none focus:ring-2 focus:ring-amberwarm/50 resize-none"
+          ></textarea>
+        </div>
+      </section>
+
+      <!-- Save & Export Actions -->
+      <div class="space-y-2.5 pt-0.5">
+        <button
+          type="button"
+          id="save-day-btn"
+          class="w-full py-3.5 px-5 rounded-2xl bg-sage hover:bg-sage-dark text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+          </svg>
+          Save Entry to localStorage
+        </button>
+
+        <button
+          type="button"
+          id="today-export-btn"
+          class="w-full py-3 px-4 rounded-2xl bg-white hover:bg-sage-soft border border-sand text-charcoal font-semibold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <svg class="w-4 h-4 text-sage-dark" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Export Excel (.xlsx / .csv)
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== 2. ANALYTICS & TRENDS ==================== -->
+    <section id="view-analytics" class="hidden space-y-4 animate-gentle-fade">
+
+      <!-- Period Selector -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 bg-white border border-sand rounded-2xl shadow-sm">
+        <button type="button" data-period="monthly" class="period-btn py-2 px-3 rounded-xl text-xs font-bold transition-all bg-sage text-white shadow-sm">
+          Monthly
+        </button>
+        <button type="button" data-period="quarterly" class="period-btn py-2 px-3 rounded-xl text-xs font-bold transition-all text-charcoal-muted hover:text-charcoal">
+          Quarterly
+        </button>
+        <button type="button" data-period="yearly" class="period-btn py-2 px-3 rounded-xl text-xs font-bold transition-all text-charcoal-muted hover:text-charcoal">
+          Yearly
+        </button>
+      </div>
+
+      <!-- Period Navigator -->
+      <div class="flex items-center justify-between bg-white border border-sand rounded-2xl px-4 py-2.5 shadow-sm">
+        <button type="button" id="period-prev-btn" aria-label="Previous period" class="p-1.5 rounded-xl hover:bg-linen text-charcoal-muted hover:text-charcoal transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+          </svg>
+        </button>
+        <span id="period-label" class="text-sm font-bold text-charcoal">January 2027</span>
+        <button type="button" id="period-next-btn" aria-label="Next period" class="p-1.5 rounded-xl hover:bg-linen text-charcoal-muted hover:text-charcoal transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Empty State (Strictly no sample data loader button) -->
+      <div id="analytics-empty-state" class="hidden bg-white border border-sand rounded-3xl p-8 text-center shadow-sm">
+        <div class="w-12 h-12 rounded-2xl bg-sage-soft text-sage-dark flex items-center justify-center mx-auto mb-3 text-xl">
+          📖
+        </div>
+        <h2 class="text-sm font-bold text-charcoal mb-1">No saved entries in this period</h2>
+        <p class="text-xs text-charcoal-muted leading-relaxed max-w-sm mx-auto">
+          Switch to the <strong class="text-charcoal">Today</strong> tab and save your first daily scorecard entry. Analytics, charts, and continuity insights will appear automatically.
+        </p>
+      </div>
+
+      <!-- Analytics Content -->
+      <div id="analytics-content" class="space-y-4">
+
+        <!-- Summary KPI Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-sage-dark">Avg Activity</p>
+            <p id="kpi-avg-activity" class="text-xl font-extrabold text-charcoal mt-1">—</p>
+            <p class="text-[10px] text-charcoal-light mt-0.5">skip-aware /10</p>
+          </div>
+          <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-amberwarm-dark">Avg Feeling</p>
+            <p id="kpi-avg-feeling" class="text-xl font-extrabold text-amberwarm-dark mt-1">—</p>
+            <p class="text-[10px] text-charcoal-light mt-0.5">subjective /10</p>
+          </div>
+          <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted">Active Days</p>
+            <p id="kpi-active-days" class="text-xl font-extrabold text-charcoal mt-1">0</p>
+            <p class="text-[10px] text-charcoal-light mt-0.5">logged in period</p>
+          </div>
+          <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-terracotta-dark">Continuity</p>
+            <p id="kpi-breakers" class="text-xl font-extrabold text-terracotta-dark mt-1">0</p>
+            <p id="kpi-longest-streak" class="text-[10px] text-charcoal-light mt-0.5">best 0d streak</p>
+          </div>
+        </div>
+
+        <!-- Burnout vs. Consistency Insight Callout -->
+        <div id="insight-callout" class="bg-white border border-sand rounded-3xl p-4 shadow-sm flex items-start gap-3">
+          <div id="insight-icon" class="w-10 h-10 rounded-2xl bg-sage-soft text-sage-dark flex items-center justify-center text-lg flex-shrink-0">
+            ⚖️
+          </div>
+          <div class="min-w-0">
+            <p id="insight-title" class="text-xs font-bold uppercase tracking-wider text-sage-dark">Consistency Check</p>
+            <p id="insight-body" class="text-xs text-charcoal leading-relaxed mt-0.5"></p>
+          </div>
+        </div>
+
+        <!-- Responsive HTML5 Canvas Dual-Line Trend Chart -->
+        <div class="bg-white border border-sand rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold text-charcoal">Activity Score vs. Personal Feeling</h2>
+              <p class="text-[11px] text-charcoal-muted">Hover or tap points for exact daily values</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="flex items-center gap-1.5 text-sage-dark">
+                <span class="w-2.5 h-2.5 rounded-full bg-sage inline-block"></span>Activity
+              </span>
+              <span class="flex items-center gap-1.5 text-amberwarm-dark">
+                <span class="w-2.5 h-2.5 rounded-full bg-amberwarm inline-block"></span>Feeling
+              </span>
+            </div>
+          </div>
+
+          <div class="relative w-full h-60 bg-linen/60 border border-sand/80 rounded-2xl overflow-hidden">
+            <canvas id="trend-canvas" class="w-full h-full block"></canvas>
+            <div
+              id="chart-tooltip"
+              class="hidden pointer-events-none absolute z-10 px-3 py-2 rounded-xl bg-charcoal text-white text-[11px] shadow-lg leading-snug whitespace-nowrap"
+            ></div>
+          </div>
+        </div>
+
+        <!-- Per-Activity Breakdown Bars & Table -->
+        <div class="bg-white border border-sand rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-charcoal">Per-Activity Breakdown</h2>
+            <span class="text-[11px] text-charcoal-muted">Avg • Completion % • Skips</span>
+          </div>
+          <div id="activity-breakdown-list" class="space-y-3"></div>
+        </div>
+
+        <!-- One-Click Excel Export -->
+        <button
+          type="button"
+          id="analytics-export-btn"
+          class="w-full py-3.5 px-4 rounded-2xl bg-sage hover:bg-sage-dark text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Export Excel (.xlsx — Logs, Breakdown &amp; Rollups)
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ACTIVITIES ==================== -->
+    <section id="view-activities" class="hidden space-y-4 animate-gentle-fade">
+      <div class="bg-white border border-sand rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 class="text-sm font-bold text-charcoal">Add Custom Activity</h2>
+        <form id="activities-add-form" class="flex gap-2">
+          <input
+            type="text"
+            id="act-add-emoji"
+            maxlength="2"
+            value="✨"
+            aria-label="Emoji"
+            class="w-12 text-center bg-linen border border-sand rounded-xl py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-sage/40"
+          />
+          <input
+            type="text"
+            id="act-add-name"
+            placeholder="e.g., Reading, Revision, Bike Fuel"
+            required
+            class="flex-1 bg-linen border border-sand rounded-xl px-3.5 py-2.5 text-sm text-charcoal placeholder-charcoal-light focus:outline-none focus:ring-2 focus:ring-sage/40"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2.5 rounded-xl bg-sage hover:bg-sage-dark text-white text-xs font-bold transition-all active:scale-95 flex-shrink-0"
+          >
+            Add
+          </button>
+        </form>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-sm font-bold text-charcoal">Manage Activities</h2>
+        <button type="button" id="reset-defaults-btn" class="text-xs font-semibold text-terracotta-dark hover:underline">
+          Restore Defaults
+        </button>
+      </div>
+
+      <div id="activities-manage-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 4. HISTORY ==================== -->
+    <section id="view-history" class="hidden space-y-4 animate-gentle-fade">
+      <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm flex flex-col sm:flex-row gap-2.5">
+        <input
+          type="search"
+          id="history-search-input"
+          placeholder="Search notes, mood tags, or skip reasons..."
+          class="flex-1 bg-linen border border-sand rounded-xl px-3.5 py-2 text-xs text-charcoal placeholder-charcoal-light focus:outline-none focus:ring-2 focus:ring-sage/40"
+        />
+        <select
+          id="history-mood-filter"
+          aria-label="Filter by mood tag"
+          class="bg-linen border border-sand rounded-xl px-3 py-2 text-xs font-semibold text-charcoal focus:outline-none focus:ring-2 focus:ring-sage/40"
+        >
+          <option value="">All Moods</option>
+          <option value="Focused">Focused</option>
+          <option value="Calm">Calm</option>
+          <option value="Tired">Tired</option>
+          <option value="Proud">Proud</option>
+          <option value="Stressed">Stressed</option>
+          <option value="Grateful">Grateful</option>
+        </select>
+      </div>
+
+      <div id="history-empty-state" class="hidden bg-white border border-sand rounded-3xl p-8 text-center shadow-sm">
+        <p class="text-sm font-bold text-charcoal mb-1">No matching daily logs</p>
+        <p class="text-xs text-charcoal-muted">Save an entry on the Today tab or clear your filters.</p>
+      </div>
+
+      <div id="history-cards-list" class="space-y-2.5"></div>
+    </section>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 opacity-0 pointer-events-none translate-y-2 px-4 py-2.5 rounded-2xl bg-charcoal text-white text-xs font-semibold shadow-lg flex items-center gap-2 whitespace-nowrap"
+  >
+    <span id="toast-icon">✅</span>
+    <span id="toast-message">Saved</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        ACTIVITIES: 'daily_scorecard_v3_activities',
+        RECORDS: 'daily_scorecard_v3_records'
+      };
+
+      const DEFAULT_ACTIVITIES = [
+        { id: 'gate-prep', emoji: '📚', name: 'GATE Prep' },
+        { id: 'exercise', emoji: '🏃', name: 'Exercise / Workout' },
+        { id: 'dev-eng', emoji: '💻', name: 'Dev Engineering' },
+        { id: 'cam-coding', emoji: '⚙️', name: 'CAM Software Coding' },
+        { id: 'cleaning', emoji: '🧹', name: 'Cleaning' },
+        { id: 'work', emoji: '🏢', name: 'Work' },
+        { id: 'sleep', emoji: '🌙', name: 'Sleep / Wind Down' }
+      ];
+
+      const MOOD_TAGS = ['Focused', 'Calm', 'Tired', 'Proud', 'Stressed', 'Grateful'];
+
+      let activities = [];
+      let records = {};
+      let activeDate = getTodayISO();
+      let workingRecord = null;
+      let currentTab = 'today';
+
+      let analyticsPeriod = 'monthly';
+      let periodRefDate = new Date();
+      let chartPoints = [];
+
+      // DOM refs
+      const elHeaderSubtitle = document.getElementById('header-subtitle');
+      const elStreakPill = document.getElementById('streak-pill');
+      const views = {
+        today: document.getElementById('view-today'),
+        analytics: document.getElementById('view-analytics'),
+        activities: document.getElementById('view-activities'),
+        history: document.getElementById('view-history')
+      };
+
+      const elActiveDateLabel = document.getElementById('active-date-label');
+      const elActiveDateInput = document.getElementById('active-date-input');
+      const elSummaryActivityPct = document.getElementById('summary-activity-pct');
+      const elSummaryActivityAvg = document.getElementById('summary-activity-avg');
+      const elSummaryActivitySub = document.getElementById('summary-activity-sub');
+      const elSummaryActivityRing = document.getElementById('summary-activity-ring');
+      const elSummaryRingLabel = document.getElementById('summary-ring-label');
+      const elSummaryFeelingScore = document.getElementById('summary-feeling-score');
+      const elSummaryFeelingBar = document.getElementById('summary-feeling-bar');
+      const elSummaryFeelingMood = document.getElementById('summary-feeling-mood');
+
+      const elTodayActivitiesList = document.getElementById('today-activities-list');
+      const elFeelingCardBadge = document.getElementById('feeling-card-badge');
+      const elFeelingSlider = document.getElementById('feeling-slider');
+      const elFeelingNumberButtons = document.getElementById('feeling-number-buttons');
+      const elMoodTagsContainer = document.getElementById('mood-tags-container');
+      const elReflectionNoteInput = document.getElementById('reflection-note-input');
+
+      const elPeriodLabel = document.getElementById('period-label');
+      const elAnalyticsEmptyState = document.getElementById('analytics-empty-state');
+      const elAnalyticsContent = document.getElementById('analytics-content');
+      const elKpiAvgActivity = document.getElementById('kpi-avg-activity');
+      const elKpiAvgFeeling = document.getElementById('kpi-avg-feeling');
+      const elKpiActiveDays = document.getElementById('kpi-active-days');
+      const elKpiBreakers = document.getElementById('kpi-breakers');
+      const elKpiLongestStreak = document.getElementById('kpi-longest-streak');
+      const elInsightIcon = document.getElementById('insight-icon');
+      const elInsightTitle = document.getElementById('insight-title');
+      const elInsightBody = document.getElementById('insight-body');
+      const elTrendCanvas = document.getElementById('trend-canvas');
+      const elChartTooltip = document.getElementById('chart-tooltip');
+      const elActivityBreakdownList = document.getElementById('activity-breakdown-list');
+
+      const elActivitiesAddForm = document.getElementById('activities-add-form');
+      const elActAddEmoji = document.getElementById('act-add-emoji');
+      const elActAddName = document.getElementById('act-add-name');
+      const elActivitiesManageList = document.getElementById('activities-manage-list');
+
+      const elHistorySearchInput = document.getElementById('history-search-input');
+      const elHistoryMoodFilter = document.getElementById('history-mood-filter');
+      const elHistoryEmptyState = document.getElementById('history-empty-state');
+      const elHistoryCardsList = document.getElementById('history-cards-list');
+
+      const elToast = document.getElementById('toast');
+      const elToastIcon = document.getElementById('toast-icon');
+      const elToastMessage = document.getElementById('toast-message');
+      let toastTimer = null;
+
+      // Helpers
+      function getTodayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function shiftISO(iso, deltaDays) {
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + deltaDays);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      }
+
+      function formatDisplayDate(iso) {
+        try {
+          const [y, m, d] = iso.split('-').map(Number);
+          return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+            weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+          });
+        } catch (e) {
+          return iso;
+        }
+      }
+
+      function formatShortDate(iso) {
+        try {
+          const [y, m, d] = iso.split('-').map(Number);
+          return new Date(y, m - 1, d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+        } catch (e) {
+          return iso;
+        }
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+      }
+
+      function showToast(msg, icon = '✅') {
+        elToastIcon.textContent = icon;
+        elToastMessage.textContent = msg;
+        elToast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+        elToast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+          elToast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      // Storage
+      function loadState() {
+        try {
+          const savedActs = localStorage.getItem(STORAGE_KEYS.ACTIVITIES);
+          activities = savedActs ? JSON.parse(savedActs) : JSON.parse(JSON.stringify(DEFAULT_ACTIVITIES));
+          const savedRecs = localStorage.getItem(STORAGE_KEYS.RECORDS);
+          records = savedRecs ? JSON.parse(savedRecs) : {};
+        } catch (e) {
+          activities = JSON.parse(JSON.stringify(DEFAULT_ACTIVITIES));
+          records = {};
+        }
+      }
+
+      function saveActivities() {
+        try { localStorage.setItem(STORAGE_KEYS.ACTIVITIES, JSON.stringify(activities)); } catch (e) {}
+      }
+
+      function saveRecords() {
+        try { localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(records)); } catch (e) {}
+      }
+
+      function getWorkingRecord(dateStr) {
+        const existing = records[dateStr];
+        const base = existing ? JSON.parse(JSON.stringify(existing)) : {
+          date: dateStr,
+          feelingScore: 7,
+          moodTag: '',
+          reflectionNote: '',
+          entries: {}
+        };
+        if (!base.entries) base.entries = {};
+        if (typeof base.feelingScore !== 'number') base.feelingScore = 7;
+        activities.forEach((a) => {
+          if (!base.entries[a.id]) {
+            base.entries[a.id] = { score: 7, skipped: false, note: '' };
+          }
+        });
+        return base;
+      }
+
+      // Calculations
+      function computeDayStats(rec) {
+        let sum = 0;
+        let activeCount = 0;
+        let skippedCount = 0;
+        activities.forEach((a) => {
+          const entry = rec.entries && rec.entries[a.id];
+          if (!entry) return;
+          if (entry.skipped) {
+            skippedCount++;
+          } else {
+            activeCount++;
+            sum += Number(entry.score || 0);
+          }
+        });
+        const avg = activeCount > 0 ? sum / activeCount : null;
+        const pct = avg !== null ? Math.round((avg / 10) * 100) : null;
+        return { sum, activeCount, skippedCount, avg, pct };
+      }
+
+      function computeLongestStreak(dateList) {
+        const sorted = [...new Set(dateList)].sort();
+        let best = 0;
+        let run = 0;
+        let prevTime = null;
+        sorted.forEach((iso) => {
+          const [y, m, d] = iso.split('-').map(Number);
+          const t = new Date(y, m - 1, d).getTime();
+          if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) {
+            run++;
+          } else {
+            run = 1;
+          }
+          prevTime = t;
+          if (run > best) best = run;
+        });
+        return best;
+      }
+
+      function computeCurrentStreak() {
+        const keys = Object.keys(records);
+        if (!keys.length) return 0;
+        const set = new Set(keys);
+        const cursor = new Date();
+        if (!set.has(getTodayISO())) cursor.setDate(cursor.getDate() - 1);
+        let streak = 0;
+        while (true) {
+          const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+          if (set.has(iso)) { streak++; cursor.setDate(cursor.getDate() - 1); } else break;
+        }
+        return streak;
+      }
+
+      function updateStreakUI() {
+        elStreakPill.textContent = `${computeCurrentStreak()}d streak`;
+      }
+
+      // Tabs
+      function switchTab(tab) {
+        currentTab = tab;
+        Object.keys(views).forEach((k) => {
+          views[k].classList.toggle('hidden', k !== tab);
+        });
+        document.querySelectorAll('.top-tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'top-tab-btn flex-1 min-w-[78px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-sage text-white shadow-sm'
+            : 'top-tab-btn flex-1 min-w-[78px] py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all text-charcoal-muted hover:text-charcoal';
+        });
+
+        const subtitles = {
+          today: 'Honest reflection & continuity tracking',
+          analytics: 'Monthly, quarterly & yearly rollups',
+          activities: 'Customize your scorecard habits',
+          history: 'Searchable daily logs & reflections'
+        };
+        elHeaderSubtitle.textContent = subtitles[tab] || '';
+
+        if (tab === 'today') renderTodayView();
+        if (tab === 'analytics') renderAnalyticsView();
+        if (tab === 'activities') renderActivitiesView();
+        if (tab === 'history') renderHistoryView();
+      }
+
+      // Today View
+      function updateSummaryHeader() {
+        const ds = computeDayStats(workingRecord);
+        const circumference = 2 * Math.PI * 22;
+
+        if (ds.avg !== null) {
+          elSummaryActivityPct.textContent = `${ds.pct}%`;
+          elSummaryActivityAvg.textContent = `avg ${ds.avg.toFixed(1)}/10`;
+          elSummaryRingLabel.textContent = `${ds.pct}%`;
+          elSummaryActivityRing.setAttribute('stroke-dashoffset', String(circumference * (1 - ds.avg / 10)));
+        } else {
+          elSummaryActivityPct.textContent = '—';
+          elSummaryActivityAvg.textContent = 'avg —/10';
+          elSummaryRingLabel.textContent = 'N/A';
+          elSummaryActivityRing.setAttribute('stroke-dashoffset', String(circumference));
+        }
+        elSummaryActivitySub.textContent = `${ds.activeCount} active • ${ds.skippedCount} skipped`;
+
+        const f = Number(workingRecord.feelingScore || 7);
+        elSummaryFeelingScore.textContent = String(f);
+        elSummaryFeelingBar.style.width = `${f * 10}%`;
+        elSummaryFeelingMood.textContent = workingRecord.moodTag ? `Mood: ${workingRecord.moodTag}` : 'No mood tag yet';
+      }
+
+      function renderFeelingCard() {
+        const f = Number(workingRecord.feelingScore || 7);
+        elFeelingSlider.value = f;
+        elFeelingCardBadge.textContent = `${f}/10`;
+
+        elFeelingNumberButtons.innerHTML = Array.from({ length: 10 }, (_, i) => {
+          const n = i + 1;
+          const active = n === f;
+          return `<button type="button" data-action="pick-feeling" data-value="${n}" class="h-8 rounded-lg text-xs font-bold border transition-all active:scale-95 ${
+            active ? 'bg-amberwarm text-white border-amberwarm shadow-sm' : 'bg-white text-charcoal-muted border-sand hover:text-charcoal'
+          }">${n}</button>`;
+        }).join('');
+
+        elMoodTagsContainer.innerHTML = MOOD_TAGS.map((tag) => {
+          const active = workingRecord.moodTag === tag;
+          return `<button type="button" data-action="pick-mood" data-tag="${tag}" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition-all active:scale-95 ${
+            active ? 'bg-amberwarm text-white border-amberwarm shadow-sm' : 'bg-white text-charcoal-muted border-sand hover:text-charcoal'
+          }">${tag}</button>`;
+        }).join('');
+
+        elReflectionNoteInput.value = workingRecord.reflectionNote || '';
+      }
+
+      function renderTodayView() {
+        elActiveDateInput.value = activeDate;
+        elActiveDateLabel.textContent = activeDate === getTodayISO()
+          ? `Today • ${formatDisplayDate(activeDate)}`
+          : formatDisplayDate(activeDate);
+
+        if (!activities.length) {
+          elTodayActivitiesList.innerHTML = `
+            <div class="bg-white border border-dashed border-sand rounded-2xl p-6 text-center text-xs text-charcoal-muted">
+              No activities configured. Open the <strong>Activities</strong> tab to add habits.
+            </div>`;
+        } else {
+          elTodayActivitiesList.innerHTML = activities.map((act) => {
+            const entry = workingRecord.entries[act.id] || { score: 7, skipped: false, note: '' };
+            const skipped = Boolean(entry.skipped);
+            return `
+              <article class="bg-white border ${skipped ? 'border-terracotta/40 bg-terracotta-soft/40' : 'border-sand'} rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="text-lg leading-none ${skipped ? 'opacity-50' : ''}">${escapeHtml(act.emoji)}</span>
+                    <h3 class="text-sm font-bold truncate ${skipped ? 'text-charcoal-muted line-through' : 'text-charcoal'}">${escapeHtml(act.name)}</h3>
+                  </div>
+                  <div class="flex items-center gap-1.5 flex-shrink-0">
+                    <span id="act-badge-${act.id}" class="px-2 py-0.5 rounded-lg text-xs font-extrabold border ${
+                      skipped ? 'bg-terracotta-soft text-terracotta-dark border-terracotta/30' : 'bg-sage-soft text-sage-dark border-sage/25'
+                    }">${skipped ? 'N/A' : `${entry.score}/10`}</span>
+                    <button type="button" data-action="toggle-skip" data-id="${act.id}" class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all active:scale-95 ${
+                      skipped ? 'bg-terracotta text-white border-terracotta' : 'bg-linen text-charcoal-muted border-sand hover:text-charcoal'
+                    }">${skipped ? 'Undo Skip' : 'Skip / N/A'}</button>
+                  </div>
+                </div>
+                ${!skipped ? `
+                  <div class="space-y-1 mb-2.5">
+                    <input type="range" min="1" max="10" step="1" value="${entry.score}" data-action="slide-activity" data-id="${act.id}" aria-label="Rate ${escapeHtml(act.name)}" class="journal-slider" />
+                    <div class="flex justify-between text-[10px] font-semibold text-charcoal-light px-0.5"><span>1</span><span>5</span><span>10</span></div>
+                  </div>
+                ` : ''}
+                <input type="text" value="${escapeHtml(entry.note || '')}" data-action="activity-note" data-id="${act.id}" placeholder="${
+                  skipped ? 'Continuity breaker reason (optional)...' : 'Quick note (optional)...'
+                }" class="w-full bg-linen/70 border border-sand rounded-xl px-3 py-1.5 text-xs text-charcoal placeholder-charcoal-light focus:outline-none focus:ring-2 focus:ring-sage/35" />
+              </article>
+            `;
+          }).join('');
+        }
+
+        renderFeelingCard();
+        updateSummaryHeader();
+      }
+
+      // Analytics Period & Rollups
+      function getPeriodRange(period, refDate) {
+        const y = refDate.getFullYear();
+        const m = refDate.getMonth();
+        if (period === 'monthly') {
+          return { start: new Date(y, m, 1), end: new Date(y, m + 1, 0), label: refDate.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) };
+        }
+        if (period === 'quarterly') {
+          const q = Math.floor(m / 3);
+          return { start: new Date(y, q * 3, 1), end: new Date(y, q * 3 + 3, 0), label: `Q${q + 1} ${y}` };
+        }
+        return { start: new Date(y, 0, 1), end: new Date(y, 11, 31), label: `${y}` };
+      }
+
+      function getRecordsInRange(start, end) {
+        const sISO = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+        const eISO = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+        return Object.keys(records).filter((k) => k >= sISO && k <= eISO).sort().map((k) => records[k]);
+      }
+
+      function renderAnalyticsView() {
+        const { start, end, label } = getPeriodRange(analyticsPeriod, periodRefDate);
+        elPeriodLabel.textContent = label;
+
+        document.querySelectorAll('.period-btn').forEach((btn) => {
+          const active = btn.dataset.period === analyticsPeriod;
+          btn.className = active
+            ? 'period-btn py-2 px-3 rounded-xl text-xs font-bold transition-all bg-sage text-white shadow-sm'
+            : 'period-btn py-2 px-3 rounded-xl text-xs font-bold transition-all text-charcoal-muted hover:text-charcoal';
+        });
+
+        const periodRecords = getRecordsInRange(start, end);
+        if (!periodRecords.length) {
+          elAnalyticsEmptyState.classList.remove('hidden');
+          elAnalyticsContent.classList.add('hidden');
+          return;
+        }
+
+        elAnalyticsEmptyState.classList.add('hidden');
+        elAnalyticsContent.classList.remove('hidden');
+
+        let actSum = 0, actCount = 0, feelingSum = 0, totalSkips = 0;
+        const actStats = {};
+        activities.forEach((a) => { actStats[a.id] = { name: a.name, emoji: a.emoji, sum: 0, completed: 0, skipped: 0 }; });
+
+        periodRecords.forEach((rec) => {
+          const ds = computeDayStats(rec);
+          if (ds.avg !== null) { actSum += ds.avg; actCount++; }
+          feelingSum += Number(rec.feelingScore || 0);
+          totalSkips += ds.skippedCount;
+
+          activities.forEach((a) => {
+            const entry = rec.entries && rec.entries[a.id];
+            if (!entry) return;
+            if (entry.skipped) actStats[a.id].skipped++;
+            else { actStats[a.id].completed++; actStats[a.id].sum += Number(entry.score || 0); }
+          });
+        });
+
+        const avgAct = actCount > 0 ? actSum / actCount : null;
+        const avgFeel = feelingSum / periodRecords.length;
+        const longestStreak = computeLongestStreak(periodRecords.map((r) => r.date));
+
+        elKpiAvgActivity.textContent = avgAct !== null ? avgAct.toFixed(1) : '—';
+        elKpiAvgFeeling.textContent = avgFeel.toFixed(1);
+        elKpiActiveDays.textContent = String(periodRecords.length);
+        elKpiBreakers.textContent = String(totalSkips);
+        elKpiLongestStreak.textContent = `best ${longestStreak}d streak`;
+
+        // Burnout vs. Consistency Insight
+        if (avgAct === null) {
+          elInsightIcon.textContent = '⏸️';
+          elInsightTitle.textContent = 'Continuity Break Period';
+          elInsightTitle.className = 'text-xs font-bold uppercase tracking-wider text-terracotta-dark';
+          elInsightBody.textContent = `All logged items in this period were marked Skipped / N/A. Average feeling is ${avgFeel.toFixed(1)}/10.`;
+        } else if (avgAct >= 7.5 && avgFeel < 5.5) {
+          elInsightIcon.textContent = '🔥';
+          elInsightTitle.textContent = 'Burnout Risk Detected';
+          elInsightTitle.className = 'text-xs font-bold uppercase tracking-wider text-terracotta-dark';
+          elInsightBody.textContent = `Activity execution is strong (${avgAct.toFixed(1)}/10), but personal feeling is low (${avgFeel.toFixed(1)}/10). Consider lighter recovery blocks or intentional N/A buffers.`;
+        } else if (avgAct < 5.5 && avgFeel >= 6.5) {
+          elInsightIcon.textContent = '🌱';
+          elInsightTitle.textContent = 'Low-Pressure / Rest-Balanced';
+          elInsightTitle.className = 'text-xs font-bold uppercase tracking-wider text-amberwarm-dark';
+          elInsightBody.textContent = `Personal feeling is steady (${avgFeel.toFixed(1)}/10) while activity score is moderate (${avgAct.toFixed(1)}/10). Good baseline—gradually rebuild one high-leverage habit.`;
+        } else {
+          elInsightIcon.textContent = '🌿';
+          elInsightTitle.textContent = 'Steady Consistency';
+          elInsightTitle.className = 'text-xs font-bold uppercase tracking-wider text-sage-dark';
+          elInsightBody.textContent = `Activity (${avgAct.toFixed(1)}/10) and personal feeling (${avgFeel.toFixed(1)}/10) are aligned across ${periodRecords.length} logged day(s) with ${totalSkips} skip(s).`;
+        }
+
+        drawTrendChart(periodRecords);
+
+        // Per-Activity Breakdown
+        elActivityBreakdownList.innerHTML = activities.map((a) => {
+          const st = actStats[a.id];
+          const total = st.completed + st.skipped;
+          const compPct = total > 0 ? Math.round((st.completed / total) * 100) : 0;
+          const avg = st.completed > 0 ? (st.sum / st.completed).toFixed(1) : '—';
+          const barPct = st.completed > 0 ? Math.round(((st.sum / st.completed) / 10) * 100) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs gap-2">
+                <span class="font-semibold text-charcoal truncate">${escapeHtml(a.emoji)} ${escapeHtml(a.name)}</span>
+                <span class="font-bold text-charcoal flex-shrink-0">${avg === '—' ? 'N/A' : `${avg}/10`}</span>
+              </div>
+              <div class="w-full h-2 bg-linen rounded-full overflow-hidden">
+                <div class="h-full bg-sage rounded-full" style="width: ${barPct}%"></div>
+              </div>
+              <div class="flex items-center gap-3 text-[10px] font-medium text-charcoal-muted">
+                <span>${compPct}% completed (${st.completed}/${total || 0})</span>
+                <span class="text-terracotta-dark">${st.skipped} N/A skips</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Responsive HTML5 Canvas Dual-Line Chart
+      function drawTrendChart(periodRecords) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = elTrendCanvas.getBoundingClientRect();
+        const width = Math.max(280, rect.width || elTrendCanvas.parentElement.clientWidth || 320);
+        const height = rect.height || 240;
+
+        elTrendCanvas.width = Math.round(width * dpr);
+        elTrendCanvas.height = Math.round(height * dpr);
+
+        const ctx = elTrendCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+
+        const pad = { top: 18, right: 16, bottom: 32, left: 32 };
+        const plotW = Math.max(10, width - pad.left - pad.right);
+        const plotH = Math.max(10, height - pad.top - pad.bottom);
+
+        // Horizontal gridlines (0, 5, 10)
+        ctx.strokeStyle = '#E6DFD3';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#6E6960';
+        ctx.font = '600 10px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        [0, 5, 10].forEach((val) => {
+          const y = pad.top + plotH * (1 - val / 10);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+          ctx.fillText(String(val), pad.left - 6, y);
+        });
+
+        const n = periodRecords.length;
+        const xAt = (i) => (n === 1 ? pad.left + plotW / 2 : pad.left + (plotW * i) / (n - 1));
+        const yAt = (v) => pad.top + plotH * (1 - Math.max(0, Math.min(10, v)) / 10);
+
+        chartPoints = periodRecords.map((rec, i) => {
+          const ds = computeDayStats(rec);
+          return {
+            index: i,
+            date: rec.date,
+            label: formatShortDate(rec.date),
+            actAvg: ds.avg,
+            feeling: Number(rec.feelingScore || 0),
+            skipped: ds.skippedCount,
+            x: xAt(i),
+            yAct: ds.avg !== null ? yAt(ds.avg) : null,
+            yFeel: yAt(Number(rec.feelingScore || 0))
+          };
+        });
+
+        // Activity line (spanGaps for continuity breaks)
+        ctx.strokeStyle = '#6B8E78';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        let started = false;
+        chartPoints.forEach((pt) => {
+          if (pt.yAct === null) { started = false; return; }
+          if (!started) { ctx.moveTo(pt.x, pt.yAct); started = true; }
+          else ctx.lineTo(pt.x, pt.yAct);
+        });
+        ctx.stroke();
+
+        // Feeling line
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#D4A359';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        chartPoints.forEach((pt, i) => {
+          if (i === 0) ctx.moveTo(pt.x, pt.yFeel);
+          else ctx.lineTo(pt.x, pt.yFeel);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        // Points & X-axis labels
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        const labelStep = Math.max(1, Math.ceil(n / 6));
+
+        chartPoints.forEach((pt, i) => {
+          if (pt.yAct !== null) {
+            ctx.fillStyle = '#6B8E78';
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.yAct, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#D4A359';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.yFeel, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (i % labelStep === 0 || i === n - 1) {
+            ctx.fillStyle = '#6E6960';
+            ctx.fillText(pt.label, pt.x, pad.top + plotH + 8);
+          }
+        });
+      }
+
+      function handleChartPointer(clientX, clientY) {
+        if (!chartPoints.length) return;
+        const rect = elTrendCanvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+
+        let nearest = null;
+        let bestDist = 36;
+        chartPoints.forEach((pt) => {
+          const dx = Math.abs(pt.x - x);
+          if (dx < bestDist) { bestDist = dx; nearest = pt; }
+        });
+
+        if (!nearest) {
+          elChartTooltip.classList.add('hidden');
+          return;
+        }
+
+        const actText = nearest.actAvg !== null ? `${nearest.actAvg.toFixed(1)}/10` : 'N/A (skipped)';
+        elChartTooltip.innerHTML = `
+          <div class="font-bold">${escapeHtml(formatDisplayDate(nearest.date))}</div>
+          <div>Activity: <span class="font-bold">${actText}</span></div>
+          <div>Feeling: <span class="font-bold">${nearest.feeling}/10</span></div>
+          <div class="text-white/75">Skips: ${nearest.skipped}</div>
+        `;
+        elChartTooltip.classList.remove('hidden');
+
+        const tipW = elChartTooltip.offsetWidth || 130;
+        const left = Math.max(8, Math.min(rect.width - tipW - 8, nearest.x - tipW / 2));
+        const top = Math.max(8, Math.min(rect.height - 84, (nearest.yAct ?? nearest.yFeel) - 62));
+        elChartTooltip.style.left = `${left}px`;
+        elChartTooltip.style.top = `${top}px`;
+      }
+
+      // Activities Tab
+      function renderActivitiesView() {
+        if (!activities.length) {
+          elActivitiesManageList.innerHTML = `<div class="bg-white border border-sand rounded-2xl p-6 text-center text-xs text-charcoal-muted">No activities yet.</div>`;
+          return;
+        }
+        elActivitiesManageList.innerHTML = activities.map((a, idx) => `
+          <div class="bg-white border border-sand rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-lg">${escapeHtml(a.emoji)}</span>
+              <span class="text-sm font-bold text-charcoal truncate">${escapeHtml(a.name)}</span>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button type="button" data-action="move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-linen border border-sand text-xs font-bold disabled:opacity-35">↑</button>
+              <button type="button" data-action="move-down" data-idx="${idx}" ${idx === activities.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-linen border border-sand text-xs font-bold disabled:opacity-35">↓</button>
+              <button type="button" data-action="edit-act" data-id="${a.id}" class="px-2.5 py-1 rounded-lg bg-sage-soft text-sage-dark text-xs font-bold">Edit</button>
+              <button type="button" data-action="del-act" data-id="${a.id}" class="px-2.5 py-1 rounded-lg bg-terracotta-soft text-terracotta-dark text-xs font-bold">Delete</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // History Tab
+      function renderHistoryView() {
+        const query = (elHistorySearchInput.value || '').trim().toLowerCase();
+        const moodFilter = elHistoryMoodFilter.value || '';
+
+        const list = Object.keys(records)
+          .sort()
+          .reverse()
+          .map((k) => records[k])
+          .filter((rec) => {
+            if (moodFilter && rec.moodTag !== moodFilter) return false;
+            if (!query) return true;
+            const hay = [
+              rec.date,
+              rec.moodTag || '',
+              rec.reflectionNote || '',
+              ...Object.values(rec.entries || {}).map((e) => e.note || '')
+            ].join(' ').toLowerCase();
+            return hay.includes(query);
+          });
+
+        if (!list.length) {
+          elHistoryEmptyState.classList.remove('hidden');
+          elHistoryCardsList.innerHTML = '';
+          return;
+        }
+
+        elHistoryEmptyState.classList.add('hidden');
+        elHistoryCardsList.innerHTML = list.map((rec) => {
+          const ds = computeDayStats(rec);
+          const actRows = activities.map((a) => {
+            const e = rec.entries && rec.entries[a.id];
+            if (!e) return '';
+            return `
+              <div class="flex items-start justify-between gap-2 py-1.5 border-b border-sand/60 last:border-none text-xs">
+                <div class="min-w-0">
+                  <span class="font-medium text-charcoal">${escapeHtml(a.emoji)} ${escapeHtml(a.name)}</span>
+                  ${e.note ? `<p class="text-[11px] text-charcoal-muted">${escapeHtml(e.note)}</p>` : ''}
+                </div>
+                <span class="font-bold flex-shrink-0 ${e.skipped ? 'text-terracotta-dark' : 'text-sage-dark'}">${e.skipped ? 'N/A' : `${e.score}/10`}</span>
+              </div>`;
+          }).join('');
+
+          return `
+            <details class="bg-white border border-sand rounded-2xl shadow-sm overflow-hidden">
+              <summary class="px-4 py-3 flex items-center justify-between gap-2 cursor-pointer list-none">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-bold text-charcoal">${formatDisplayDate(rec.date)}</span>
+                    ${rec.moodTag ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amberwarm-soft text-amberwarm-dark border border-amberwarm/30">${escapeHtml(rec.moodTag)}</span>` : ''}
+                  </div>
+                  <p class="text-[11px] text-charcoal-muted mt-0.5">${ds.activeCount} rated • ${ds.skippedCount} N/A</p>
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                  <span class="px-2 py-1 rounded-xl text-xs font-extrabold bg-sage-soft text-sage-dark">A: ${ds.avg !== null ? ds.avg.toFixed(1) : '—'}</span>
+                  <span class="px-2 py-1 rounded-xl text-xs font-extrabold bg-amberwarm-soft text-amberwarm-dark">F: ${rec.feelingScore}</span>
+                </div>
+              </summary>
+              <div class="px-4 pb-3 pt-1 border-t border-sand/70 bg-linen/40 space-y-2">
+                ${rec.reflectionNote ? `<div class="bg-amberwarm-soft/60 border border-amberwarm/30 rounded-xl px-3 py-2 text-xs text-charcoal"><span class="font-bold text-amberwarm-dark">Note:</span> ${escapeHtml(rec.reflectionNote)}</div>` : ''}
+                <div>${actRows}</div>
+                <button type="button" data-action="load-date" data-date="${rec.date}" class="text-xs font-bold text-sage-dark hover:underline">Open in Today to edit</button>
+              </div>
+            </details>
+          `;
+        }).join('');
+      }
+
+      // Excel Export (Multi-sheet .xlsx with UTF-8 CSV fallback)
+      function csvCell(v) {
+        const s = v == null ? '' : String(v);
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+      }
+
+      function exportToExcel() {
+        const dates = Object.keys(records).sort();
+        if (!dates.length) {
+          showToast('No saved entries to export yet', '⚠️');
+          return;
+        }
+
+        const logHeader = ['Date', 'Activity Avg (/10)', 'Activity %', 'Feeling (/10)', 'Mood', 'Note', 'N/A Skips', ...activities.map((a) => a.name)];
+        const logRows = dates.map((iso) => {
+          const rec = records[iso];
+          const ds = computeDayStats(rec);
+          return [
+            rec.date,
+            ds.avg !== null ? Number(ds.avg.toFixed(2)) : 'N/A',
+            ds.pct !== null ? `${ds.pct}%` : 'N/A',
+            Number(rec.feelingScore || 0),
+            rec.moodTag || '',
+            rec.reflectionNote || '',
+            ds.skippedCount,
+            ...activities.map((a) => {
+              const e = rec.entries && rec.entries[a.id];
+              if (!e) return '';
+              if (e.skipped) return e.note ? `N/A (${e.note})` : 'N/A';
+              return e.note ? `${e.score} (${e.note})` : e.score;
+            })
+          ];
+        });
+
+        const actHeader = ['Activity', 'Completed Count', 'N/A Skip Count', 'Average Score (/10)'];
+        const actRows = activities.map((a) => {
+          let sum = 0, comp = 0, skip = 0;
+          dates.forEach((iso) => {
+            const e = records[iso].entries && records[iso].entries[a.id];
+            if (!e) return;
+            if (e.skipped) skip++;
+            else { comp++; sum += Number(e.score || 0); }
+          });
+          return [a.name, comp, skip, comp > 0 ? Number((sum / comp).toFixed(2)) : 'N/A'];
+        });
+
+        const monthMap = {};
+        dates.forEach((iso) => {
+          const ym = iso.slice(0, 7);
+          if (!monthMap[ym]) monthMap[ym] = { days: 0, actSum: 0, actN: 0, feelSum: 0, skips: 0 };
+          const ds = computeDayStats(records[iso]);
+          monthMap[ym].days++;
+          if (ds.avg !== null) { monthMap[ym].actSum += ds.avg; monthMap[ym].actN++; }
+          monthMap[ym].feelSum += Number(records[iso].feelingScore || 0);
+          monthMap[ym].skips += ds.skippedCount;
+        });
+        const rollupHeader = ['Month', 'Days Logged', 'Avg Activity (/10)', 'Avg Feeling (/10)', 'N/A Skips'];
+        const rollupRows = Object.keys(monthMap).sort().map((ym) => {
+          const m = monthMap[ym];
+          return [ym, m.days, m.actN > 0 ? Number((m.actSum / m.actN).toFixed(2)) : 'N/A', Number((m.feelSum / m.days).toFixed(2)), m.skips];
+        });
+
+        const filename = `daily-scorecard-${getTodayISO()}`;
+        if (typeof XLSX !== 'undefined' && XLSX.utils) {
+          try {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([logHeader, ...logRows]), 'Daily Logs');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([actHeader, ...actRows]), 'Activity Breakdown');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([rollupHeader, ...rollupRows]), 'Monthly Rollups');
+            XLSX.writeFile(wb, `${filename}.xlsx`);
+            showToast('Exported Excel (.xlsx) with 3 sheets!', '📥');
+            return;
+          } catch (e) {}
+        }
+
+        const csv = [logHeader.map(csvCell).join(','), ...logRows.map((r) => r.map(csvCell).join(','))].join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filename}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported CSV (.csv)!', '📥');
+      }
+
+      // Events
+      document.querySelectorAll('.top-tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+      document.getElementById('date-prev-btn').addEventListener('click', () => {
+        activeDate = shiftISO(activeDate, -1);
+        workingRecord = getWorkingRecord(activeDate);
+        renderTodayView();
+      });
+      document.getElementById('date-next-btn').addEventListener('click', () => {
+        activeDate = shiftISO(activeDate, 1);
+        workingRecord = getWorkingRecord(activeDate);
+        renderTodayView();
+      });
+      document.getElementById('date-today-btn').addEventListener('click', () => {
+        activeDate = getTodayISO();
+        workingRecord = getWorkingRecord(activeDate);
+        renderTodayView();
+      });
+      elActiveDateInput.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        activeDate = e.target.value;
+        workingRecord = getWorkingRecord(activeDate);
+        renderTodayView();
+      });
+
+      elTodayActivitiesList.addEventListener('input', (e) => {
+        const id = e.target.dataset.id;
+        if (!id || !workingRecord.entries[id]) return;
+        if (e.target.dataset.action === 'slide-activity') {
+          const val = Number(e.target.value);
+          workingRecord.entries[id].score = val;
+          const badge = document.getElementById(`act-badge-${id}`);
+          if (badge) badge.textContent = `${val}/10`;
+          updateSummaryHeader();
+        } else if (e.target.dataset.action === 'activity-note') {
+          workingRecord.entries[id].note = e.target.value;
+        }
+      });
+
+      elTodayActivitiesList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="toggle-skip"]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        if (!workingRecord.entries[id]) return;
+        workingRecord.entries[id].skipped = !workingRecord.entries[id].skipped;
+        renderTodayView();
+      });
+
+      elFeelingSlider.addEventListener('input', (e) => {
+        workingRecord.feelingScore = Number(e.target.value);
+        renderFeelingCard();
+        updateSummaryHeader();
+      });
+      elFeelingNumberButtons.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="pick-feeling"]');
+        if (!btn) return;
+        workingRecord.feelingScore = Number(btn.dataset.value);
+        renderFeelingCard();
+        updateSummaryHeader();
+      });
+      elMoodTagsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="pick-mood"]');
+        if (!btn) return;
+        workingRecord.moodTag = workingRecord.moodTag === btn.dataset.tag ? '' : btn.dataset.tag;
+        renderFeelingCard();
+        updateSummaryHeader();
+      });
+      elReflectionNoteInput.addEventListener('input', (e) => { workingRecord.reflectionNote = e.target.value; });
+
+      document.getElementById('save-day-btn').addEventListener('click', () => {
+        workingRecord.date = activeDate;
+        records[activeDate] = JSON.parse(JSON.stringify(workingRecord));
+        saveRecords();
+        updateStreakUI();
+        showToast(`Saved ${formatShortDate(activeDate)}`, '🌿');
+      });
+
+      document.querySelectorAll('.period-btn').forEach((btn) => {
+        btn.addEventListener('click', () => { analyticsPeriod = btn.dataset.period; renderAnalyticsView(); });
+      });
+      document.getElementById('period-prev-btn').addEventListener('click', () => {
+        if (analyticsPeriod === 'monthly') periodRefDate.setMonth(periodRefDate.getMonth() - 1);
+        else if (analyticsPeriod === 'quarterly') periodRefDate.setMonth(periodRefDate.getMonth() - 3);
+        else periodRefDate.setFullYear(periodRefDate.getFullYear() - 1);
+        renderAnalyticsView();
+      });
+      document.getElementById('period-next-btn').addEventListener('click', () => {
+        if (analyticsPeriod === 'monthly') periodRefDate.setMonth(periodRefDate.getMonth() + 1);
+        else if (analyticsPeriod === 'quarterly') periodRefDate.setMonth(periodRefDate.getMonth() + 3);
+        else periodRefDate.setFullYear(periodRefDate.getFullYear() + 1);
+        renderAnalyticsView();
+      });
+
+      elTrendCanvas.addEventListener('mousemove', (e) => handleChartPointer(e.clientX, e.clientY));
+      elTrendCanvas.addEventListener('mouseleave', () => elChartTooltip.classList.add('hidden'));
+      elTrendCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) handleChartPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      elTrendCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches[0]) handleChartPointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        if (currentTab === 'analytics' && !elAnalyticsContent.classList.contains('hidden')) {
+          renderAnalyticsView();
+        }
+      });
+
+      elActivitiesAddForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = elActAddName.value.trim();
+        const emoji = elActAddEmoji.value.trim() || '✨';
+        if (!name) return;
+        activities.push({ id: 'act-' + Date.now(), emoji, name });
+        saveActivities();
+        elActAddName.value = '';
+        elActAddEmoji.value = '✨';
+        renderActivitiesView();
+        showToast(`Added "${name}"`, emoji);
+      });
+
+      elActivitiesManageList.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === 'move-up' || action === 'move-down') {
+          const idx = Number(btn.dataset.idx);
+          const swap = action === 'move-up' ? idx - 1 : idx + 1;
+          if (swap < 0 || swap >= activities.length) return;
+          [activities[idx], activities[swap]] = [activities[swap], activities[idx]];
+          saveActivities();
+          renderActivitiesView();
+        } else if (action === 'edit-act') {
+          const act = activities.find((x) => x.id === btn.dataset.id);
+          if (!act) return;
+          const nextName = prompt('Rename activity:', act.name);
+          if (nextName && nextName.trim()) {
+            act.name = nextName.trim();
+            saveActivities();
+            renderActivitiesView();
+            showToast('Updated activity', '✏️');
+          }
+        } else if (action === 'del-act') {
+          activities = activities.filter((x) => x.id !== btn.dataset.id);
+          saveActivities();
+          renderActivitiesView();
+          showToast('Deleted activity', '🗑️');
+        }
+      });
+
+      document.getElementById('reset-defaults-btn').addEventListener('click', () => {
+        activities = JSON.parse(JSON.stringify(DEFAULT_ACTIVITIES));
+        saveActivities();
+        renderActivitiesView();
+        showToast('Restored default activities', '🌿');
+      });
+
+      elHistorySearchInput.addEventListener('input', renderHistoryView);
+      elHistoryMoodFilter.addEventListener('change', renderHistoryView);
+      elHistoryCardsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action="load-date"]');
+        if (!btn) return;
+        activeDate = btn.dataset.date;
+        workingRecord = getWorkingRecord(activeDate);
+        switchTab('today');
+      });
+
+      document.getElementById('today-export-btn').addEventListener('click', exportToExcel);
+      document.getElementById('analytics-export-btn').addEventListener('click', exportToExcel);
+
+      // Init
+      loadState();
+      workingRecord = getWorkingRecord(activeDate);
+      updateStreakUI();
+      renderTodayView();
+    })();
+  </script>
+</body>
+</html>
